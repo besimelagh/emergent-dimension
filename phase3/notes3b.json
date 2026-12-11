@@ -1,0 +1,15 @@
+{
+ "kpis": [
+  ["2D: yes", "Flat 2D space grows, d_H = 2.06 ± 0.38, but only at k = 6 exactly with strong surface tension"],
+  ["3D: no", "No setting of k and β grew a 3D ball"],
+  ["Why", "In 3D, sealing a point inside is a separate event from closing an edge, and the rule only controls edges"]
+ ],
+ "notes": [
+  "<b>2D works, but only when tuned.</b> At k = 6 with β = ∞ or 4 the disk is flat: every interior point has exactly 6 triangles, only 2–4% of points are on the edge, and d<sub>H</sub> = 2.06 ± 0.38 and 2.19 ± 0.47. Move k by 0.1 either way and it fails: at 5.9 it closes into a sphere of ~100–200 points; at 6.1 a quarter of the points stay on the boundary and there is no finite dimension. Lower the surface tension to β = 2 and it crumples (d<sub>H</sub> ≈ 4).",
+  "<b>A quantitative check passes.</b> Below k = 6 the surface closes into a sphere whose size follows Gauss–Bonnet, n ≈ 12/(6 − k): exactly 12 points (an icosahedron) at k = 5, 17–21 at 5.5 (predicted 24), 86–195 at 5.9 (predicted 120). This is textbook geometry; reproducing it shows the code is right.",
+  "<b>3D fails in two opposite ways.</b> For k ≤ 5.1 points get sealed inside too eagerly: the ball closes into a small 3-sphere (126–307 points) or crumples, and edges average only 4.0–4.4 tetrahedra instead of the flat 5.1. For k ≥ 5.5 points are almost never sealed: nearly every point stays on the surface, and at β = ∞ the whole thing collapses into a star around one hub. The closest case (k = 5.1, β = 2: d<sub>H</sub> 4.3 ± 1.6) still has 74% of its points on the surface, so it is crumpled, not flat.",
+  "<b>Why 3D is harder.</b> In 2D, closing the last corner at a point and sealing that point inside are the same event, so one knob (k) controls both. In 3D they are different: edges close (2-2 move) and points get sealed (3-1 move) separately, and the rule only aims at edges. Sealing then happens as a side effect, at the wrong rate. The 600-cell check reflects this: at k = 5 the ball closes at ~126 points (the 600-cell has 120), but its edges average 4.0, not 5.",
+  "<b>This matches how 3D quantum-gravity simulations are set up.</b> 3D dynamical triangulations use two couplings, one counting points and one counting tetrahedra, not one. The likely next step here is the same: a second knob that controls when a point is sealed, aiming at a flat-space value (random flat 3D triangulations, Delaunay, average about 15.5 neighbours per point), alongside k ≈ 5.1 for edges. That is Phase 3c.",
+  "<b>Limits of this scan.</b> 3 runs per cell, up to 32,000 points, and only the size-scaling estimate of d<sub>H</sub>. Spectral dimension was not measured in 3b. Cells marked \"no finite d\" may hide large-d structure that bigger runs would resolve."
+ ]
+}

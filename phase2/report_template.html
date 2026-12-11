@@ -117,8 +117,11 @@ function lineChart(host, cfg) {
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": cfg.title }, host);
   const all = cfg.series.flatMap(s => s.pts);
   const xs = all.map(p => p[0]);
-  const x0 = Math.log10(Math.min(...xs)), x1 = Math.log10(Math.max(...xs));
-  const X = v => m.l + (Math.log10(v) - x0) / (x1 - x0) * (W - m.l - m.r);
+  // cfg.xlin: linear x axis with ticks every cfg.xstep (default: log10 axis)
+  const tx = v => cfg.xlin ? v : Math.log10(v);
+  const x0 = cfg.xlin ? cfg.xmin : Math.log10(Math.min(...xs));
+  const x1 = cfg.xlin ? cfg.xmax : Math.log10(Math.max(...xs));
+  const X = v => m.l + (tx(v) - x0) / (x1 - x0) * (W - m.l - m.r);
   // cfg.ylog: data y values are plain; axis is log10, ymin/ymax are decade exponents
   const ty = v => cfg.ylog ? Math.log10(v) : v;
   const Y = v => H - m.b - (ty(v) - cfg.ymin) / (cfg.ymax - cfg.ymin) * (H - m.t - m.b);
@@ -128,9 +131,11 @@ function lineChart(host, cfg) {
     el("line", { x1: m.l, x2: W - m.r, y1: Y(yv), y2: Y(yv), stroke: css("--grid"), "stroke-width": 1 }, svg);
     el("text", { x: m.l - 6, y: Y(yv) + 4, "text-anchor": "end" }, svg).textContent = cfg.ylog ? fmt(yv) : +v.toFixed(2);
   }
-  // x ticks at decades
-  for (let e = Math.ceil(x0); e <= Math.floor(x1); e++) {
-    const v = 10 ** e;
+  // x ticks at decades (log) or every xstep (linear)
+  const xticks = [];
+  if (cfg.xlin) for (let v = cfg.xmin; v <= cfg.xmax + 1e-9; v += cfg.xstep) xticks.push(v);
+  else for (let e = Math.ceil(x0); e <= Math.floor(x1); e++) xticks.push(10 ** e);
+  for (const v of xticks) {
     el("line", { x1: X(v), x2: X(v), y1: H - m.b, y2: H - m.b + 4, stroke: css("--axis") }, svg);
     el("text", { x: X(v), y: H - m.b + 16, "text-anchor": "middle" }, svg).textContent = fmt(v);
   }
@@ -172,10 +177,10 @@ function lineChart(host, cfg) {
   hit.addEventListener("mousemove", ev => {
     const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
     const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
-    const xv = 10 ** (x0 + (loc.x - m.l) / (W - m.l - m.r) * (x1 - x0));
+    const xt = x0 + (loc.x - m.l) / (W - m.l - m.r) * (x1 - x0);   // in axis units
     let rows = [], cx = null;
     cfg.series.forEach((s, i) => {
-      const p = s.pts.reduce((a, b) => Math.abs(Math.log(b[0] / xv)) < Math.abs(Math.log(a[0] / xv)) ? b : a);
+      const p = s.pts.reduce((a, b) => Math.abs(tx(b[0]) - xt) < Math.abs(tx(a[0]) - xt) ? b : a);
       cx = cx ?? X(p[0]);
       dots[i].setAttribute("cx", X(p[0])); dots[i].setAttribute("cy", Y(p[1]));
       dots[i].setAttribute("visibility", "visible");

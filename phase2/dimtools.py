@@ -341,6 +341,27 @@ def extrapolate_inverse(x, d_local, x_lo, x_hi, order=2):
     return full, spread
 
 
+def compare_growth_laws(n, l):
+    """Typical distance l(n): fit a ln n + b (small world) and a n^x + b.
+
+    Returns (residual of log fit, residual of power fit, best x). The power
+    law's exponent x = 1/d_H.
+    """
+    n, l = np.asarray(n, float), np.asarray(l, float)
+    A = np.vstack([np.log(n), np.ones_like(n)]).T
+    res_log = float(np.sum((A @ np.linalg.lstsq(A, l, rcond=None)[0] - l) ** 2))
+    best = (np.inf, float("nan"))
+    for x in np.linspace(0.02, 1.5, 1481):
+        A = np.vstack([n ** x, np.ones_like(n)]).T
+        coef = np.linalg.lstsq(A, l, rcond=None)[0]
+        if coef[0] <= 0:
+            continue
+        r = float(np.sum((A @ coef - l) ** 2))
+        if r < best[0]:
+            best = (r, x)
+    return res_log, best[0], best[1]
+
+
 def loglog_fit(x, y, x_lo, x_hi):
     """Straight-line slope of ln y vs ln x on [x_lo, x_hi].
 
