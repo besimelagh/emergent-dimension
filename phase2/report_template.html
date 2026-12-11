@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phase 2 checkpoint: dimension estimators</title>
+<style>
+  :root {
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --good: #006c10; --bad: #dc3c3d;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --good: #53c556; --bad: #eb6263;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 36px 0 6px; }
+  p { margin: 6px 0; max-width: 760px; }
+  .sub { color: var(--ink2); }
+  .verdict { display: inline-block; margin: 14px 0 4px; padding: 6px 12px;
+             border-radius: 6px; background: var(--surface);
+             border: 1px solid var(--axis); font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border-radius: 8px; padding: 14px 14px 6px;
+          border: 1px solid var(--grid); position: relative; }
+  .card h3 { font-size: 14px; margin: 0 0 2px; }
+  .card .note { font-size: 12.5px; color: var(--ink2); margin: 0 0 6px; }
+  .legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--ink2); margin: 2px 0 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 2px;
+                         margin-right: 5px; vertical-align: middle; background: var(--c); }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { font-size: 11px; fill: var(--ink2); }
+  svg .lbl { font-size: 11.5px; fill: var(--ink); font-weight: 600; }
+  svg .halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface);
+         border: 1px solid var(--axis); border-radius: 6px; padding: 6px 8px;
+         font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: none;
+         white-space: nowrap; z-index: 2; }
+  .tip b { font-weight: 600; }
+  .tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+           margin-right: 5px; background: var(--c); font-style: normal; }
+  table { border-collapse: collapse; width: 100%; background: var(--surface);
+          border-radius: 8px; overflow: hidden; font-size: 13.5px; }
+  th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--grid); }
+  th { font-weight: 600; color: var(--ink2); font-size: 12.5px; white-space: nowrap; }
+  td { vertical-align: top; }
+  td:first-child, td.num, td.res { white-space: nowrap; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  th.num { text-align: right; }
+  .pass { color: var(--good); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+  .method { color: var(--ink2); font-size: 12px; }
+  ul { margin: 6px 0; padding-left: 20px; max-width: 780px; }
+  li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Phase 2 checkpoint: do the dimension estimators work?</h1>
+  <p class="sub">Each estimator was run on structures whose dimension is known exactly.
+     Phase 3 is allowed to start only if every check passes.</p>
+  <div class="verdict" id="verdict"></div>
+
+  <h2>Lattices: the local dimension settles on 1, 2, 3, 4</h2>
+  <p class="sub">The local value at each scale. Small scales are distorted by the lattice
+     spacing; the reported number extrapolates those corrections away.</p>
+  <div class="grid2">
+    <div class="card" id="c-ds"></div>
+    <div class="card" id="c-dh"></div>
+  </div>
+
+  <h2>Sierpinski gasket: a non-integer test, where the two dimensions disagree</h2>
+  <p class="sub">On a fractal, a random walker meets dead ends, so the spectral dimension
+     (1.365) is lower than the volume dimension (1.585). The wiggles in the spectral
+     curve are real: they repeat once per factor of 5 in walk length (log-periodic
+     oscillation), so the fit has to span whole periods.</p>
+  <div class="grid2">
+    <div class="card" id="c-gds"></div>
+    <div class="card" id="c-gdh"></div>
+  </div>
+
+  <h2>All checks</h2>
+  <table id="tbl"></table>
+
+  <h2>What this checkpoint establishes, and what it does not</h2>
+  <ul id="notes"></ul>
+</main>
+
+<script>
+const DATA = /*__DATA__*/null;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const fmt = v => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : (+v.toPrecision(4)).toString());
+
+function lineChart(host, cfg) {
+  host.innerHTML = `<h3>${cfg.title}</h3><p class="note">${cfg.note}</p>`;
+  if (cfg.series.length > 1) {
+    const lg = document.createElement("div"); lg.className = "legend";
+    lg.innerHTML = cfg.series.map(s => `<span style="--c:var(${s.color})">${s.name}</span>`).join("");
+    host.appendChild(lg);
+  }
+  const W = 480, H = 270, m = { l: 38, r: 46, t: 8, b: 36 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": cfg.title }, host);
+  const all = cfg.series.flatMap(s => s.pts);
+  const xs = all.map(p => p[0]);
+  const x0 = Math.log10(Math.min(...xs)), x1 = Math.log10(Math.max(...xs));
+  const X = v => m.l + (Math.log10(v) - x0) / (x1 - x0) * (W - m.l - m.r);
+  // cfg.ylog: data y values are plain; axis is log10, ymin/ymax are decade exponents
+  const ty = v => cfg.ylog ? Math.log10(v) : v;
+  const Y = v => H - m.b - (ty(v) - cfg.ymin) / (cfg.ymax - cfg.ymin) * (H - m.t - m.b);
+  // grid + y ticks
+  for (let v = cfg.ymin; v <= cfg.ymax + 1e-9; v += cfg.ystep) {
+    const yv = cfg.ylog ? 10 ** v : v;
+    el("line", { x1: m.l, x2: W - m.r, y1: Y(yv), y2: Y(yv), stroke: css("--grid"), "stroke-width": 1 }, svg);
+    el("text", { x: m.l - 6, y: Y(yv) + 4, "text-anchor": "end" }, svg).textContent = cfg.ylog ? fmt(yv) : +v.toFixed(2);
+  }
+  // x ticks at decades
+  for (let e = Math.ceil(x0); e <= Math.floor(x1); e++) {
+    const v = 10 ** e;
+    el("line", { x1: X(v), x2: X(v), y1: H - m.b, y2: H - m.b + 4, stroke: css("--axis") }, svg);
+    el("text", { x: X(v), y: H - m.b + 16, "text-anchor": "middle" }, svg).textContent = fmt(v);
+  }
+  el("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: css("--axis") }, svg);
+  el("text", { x: (m.l + W - m.r) / 2, y: H - 4, "text-anchor": "middle" }, svg).textContent = cfg.xlabel;
+  // reference lines (exact values); labels drawn after the series, see below
+  (cfg.refs || []).forEach(r => {
+    el("line", { x1: m.l, x2: W - m.r, y1: Y(r.y), y2: Y(r.y), stroke: css("--ink2"),
+                 "stroke-width": 1, "stroke-dasharray": "4 4" }, svg);
+  });
+  // series
+  const labels = [];
+  cfg.series.forEach(s => {
+    const d = s.pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join("");
+    el("path", { d, fill: "none", stroke: css(s.color), "stroke-width": 2,
+                 "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+    if (s.markers) s.pts.forEach(p => el("circle", { cx: X(p[0]), cy: Y(p[1]), r: 4,
+                 fill: css(s.color), stroke: css("--surface"), "stroke-width": 2 }, svg));
+    const last = s.pts[s.pts.length - 1];
+    labels.push({ x: X(last[0]) + 6, y: Y(last[1]) + 4, text: s.label || s.name });
+  });
+  // end labels: push apart vertically so none overlap (min 13px between baselines)
+  labels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++)
+    if (labels[i].y - labels[i - 1].y < 13) labels[i].y = labels[i - 1].y + 13;
+  labels.forEach(l => { el("text", { class: "lbl halo", x: l.x, y: l.y }, svg).textContent = l.text; });
+  // reference labels sit above the series, in the empty band near the top
+  (cfg.refs || []).forEach(r => {
+    el("text", { class: "halo", x: W - m.r, y: m.t + 14, "text-anchor": "end" }, svg)
+      .textContent = "- - " + r.label;
+  });
+  // hover: crosshair + tooltip with every series' nearest point
+  const cross = el("line", { y1: m.t, y2: H - m.b, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden" }, svg);
+  const dots = cfg.series.map(s => el("circle", { r: 4, fill: css(s.color), stroke: css("--surface"),
+                                                  "stroke-width": 2, visibility: "hidden" }, svg));
+  const tip = document.createElement("div"); tip.className = "tip"; host.appendChild(tip);
+  const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b,
+                           fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", ev => {
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const xv = 10 ** (x0 + (loc.x - m.l) / (W - m.l - m.r) * (x1 - x0));
+    let rows = [], cx = null;
+    cfg.series.forEach((s, i) => {
+      const p = s.pts.reduce((a, b) => Math.abs(Math.log(b[0] / xv)) < Math.abs(Math.log(a[0] / xv)) ? b : a);
+      cx = cx ?? X(p[0]);
+      dots[i].setAttribute("cx", X(p[0])); dots[i].setAttribute("cy", Y(p[1]));
+      dots[i].setAttribute("visibility", "visible");
+      rows.push(`<div><i style="--c:var(${s.color})"></i>${s.name}: <b>${p[1].toFixed(3)}</b> <span class="sub">at ${cfg.xshort} = ${fmt(p[0])}</span></div>`);
+    });
+    cross.setAttribute("x1", loc.x); cross.setAttribute("x2", loc.x);
+    cross.setAttribute("visibility", "visible");
+    tip.innerHTML = rows.join("");
+    tip.style.display = "block";
+    const box = host.getBoundingClientRect();
+    let left = ev.clientX - box.left + 14;
+    if (left + tip.offsetWidth > box.width) left = ev.clientX - box.left - tip.offsetWidth - 14;
+    tip.style.left = left + "px";
+    tip.style.top = (ev.clientY - box.top + 10) + "px";
+  });
+  hit.addEventListener("mouseleave", () => {
+    tip.style.display = "none"; cross.setAttribute("visibility", "hidden");
+    dots.forEach(d => d.setAttribute("visibility", "hidden"));
+  });
+}
+
+const C = DATA.curves, colors = ["--s1", "--s2", "--s3", "--s4"];
+const lat = pref => [1, 2, 3, 4].map((d, i) => ({ name: `${d}D`, color: colors[i], pts: C[`${pref}_${d}D`] }));
+
+lineChart(document.getElementById("c-ds"), {
+  title: "Spectral dimension vs walk length",
+  note: "From how often a random walker returns to its start, P(s) ∝ s^(−d_s/2).",
+  series: lat("ds"), xlabel: "walk length s (steps, log scale)", xshort: "s",
+  ymin: 0, ymax: 5, ystep: 1 });
+lineChart(document.getElementById("c-dh"), {
+  title: "Hausdorff dimension vs radius",
+  note: "From how the number of nodes within distance r grows, N(r) ∝ r^d_H.",
+  series: lat("dh"), xlabel: "radius r (graph steps, log scale)", xshort: "r",
+  ymin: 0, ymax: 5, ystep: 1 });
+lineChart(document.getElementById("c-gds"), {
+  title: "Gasket: spectral dimension",
+  note: "Local value; oscillates once per factor 5 in s.",
+  series: [{ name: "spectral d_s", label: "d_s", color: "--s1", pts: C.ds_gasket }],
+  refs: [{ y: 2 * Math.log(3) / Math.log(5), label: "exact 2 ln3/ln5 = 1.365" }],
+  xlabel: "walk length s (log scale)", xshort: "s", ymin: 1, ymax: 2, ystep: 0.25 });
+lineChart(document.getElementById("c-gdh"), {
+  title: "Gasket: Hausdorff dimension",
+  note: "Growth of N(r) between r = 2^k and 2^(k+1).",
+  series: [{ name: "Hausdorff d_H", label: "d_H", color: "--s2", pts: C.dh_gasket, markers: true }],
+  refs: [{ y: Math.log(3) / Math.log(2), label: "exact ln3/ln2 = 1.585" }],
+  xlabel: "radius r (log scale)", xshort: "r", ymin: 1, ymax: 2, ystep: 0.25 });
+
+// verdict + table
+const nPass = DATA.checks.filter(c => c.passed).length, nAll = DATA.checks.length;
+const v = document.getElementById("verdict");
+v.innerHTML = nPass === nAll
+  ? `<span class="pass">✓ All ${nAll} checks passed.</span> The estimators are ready for Phase 3.`
+  : `<span class="fail">✗ ${nAll - nPass} of ${nAll} checks failed.</span> Do not start Phase 3.`;
+document.getElementById("tbl").innerHTML =
+  `<tr><th>Test case</th><th class="num">Measured</th><th class="num">± error</th>
+   <th class="num">Exact</th><th class="num">Off by</th><th>Result</th><th>How</th></tr>` +
+  DATA.checks.map(c => `<tr><td>${c.name}</td><td class="num">${c.measured.toFixed(3)}</td>
+   <td class="num">${c.uncertainty.toFixed(3)}</td><td class="num">${c.exact.toFixed(3)}</td>
+   <td class="num">${Math.abs(c.deviation) < 0.0005 ? "0.000" : (c.deviation > 0 ? "+" : "−") + Math.abs(c.deviation).toFixed(3)}</td>
+   <td class="res">${c.passed ? '<span class="pass">✓ pass</span>' : '<span class="fail">✗ fail</span>'}</td>
+   <td class="method">${c.method}</td></tr>`).join("");
+
+const sc = DATA.mm_single_sprinkling_scatter;
+document.getElementById("notes").innerHTML = [
+  `<b>Pass rule:</b> off by no more than twice the stated error, or 0.01, whichever is larger. Lattice and gasket errors are systematic (how much the answer moves when the fitting window changes), not statistical.`,
+  `<b>One causal set is noisy.</b> A single sprinkling of 2000 points gives the dimension only to about ±${sc["2D"]} (2D), ±${sc["3D"]} (3D), ±${sc["4D"]} (4D). Phase 3 graphs will need many runs or larger sizes before small differences mean anything.`,
+  `<b>Finite size matters.</b> Every structure here is finite, and each estimator was used only at scales well below where the edges or wrap-around take over. A growth model in Phase 3 must be checked the same way, or a "dimension change" may just be the graph running out of room.`,
+  `<b>Not yet tested:</b> irregular graphs whose degree varies from node to node. That is what a growth rule will produce. A sensible next check is a random geometric graph (points scattered in d-dimensional space, joined when close), where the right answer is known.`
+].map(t => `<li>${t}</li>`).join("");
+</script>
+</body>
+</html>
