@@ -7,6 +7,9 @@ This is a work-in-progress computational study, not a finished result. Every
 number here comes from code in this repository and can be rerun with Python 3
 and numpy alone.
 
+How it started: an idea I had at 19, that dimensions grow the way repeated
+integration does. Read [the story](STORY.md).
+
 ## Status
 
 | Phase | What | Result |
